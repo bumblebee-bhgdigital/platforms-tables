@@ -42,7 +42,7 @@ return [
      */
     'navigation' => [
         'route' => 'tables.dashboard',
-        'icon'  => 'heroicon-o-cube',
+        'icon'  => 'heroicon-o-table-cells',
         'order' => 100, // Hohe Zahl = weiter unten in der Navigation
     ],
 

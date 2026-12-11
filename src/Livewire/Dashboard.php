@@ -1,83 +1,60 @@
 <?php
 
-/**
- * Dashboard Livewire Component
- * 
- * Hauptübersicht des Moduls.
- * 
- * WICHTIG FÜR LLMs:
- * - Jedes Modul sollte ein Dashboard haben
- * - Dashboard zeigt Übersicht/Statistiken
- * - Verwendet platform::layouts.app Layout
- * - Kann comms-Event dispatch'en (für Kommunikation)
- * 
- * ANPASSUNGEN:
- * - Füge Datenqueries hinzu
- * - Passe View an deine Bedürfnisse an
- * - Füge Statistiken hinzu
- */
-
 namespace Platform\Tables\Livewire;
 
-use Livewire\Component;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Component;
+use Platform\Tables\Models\Column;
+use Platform\Tables\Models\Row;
+use Platform\Tables\Models\Table;
+use Platform\Tables\Services\TableService;
 
 class Dashboard extends Component
 {
-    /**
-     * Dispatch comms-Event (optional)
-     * 
-     * Wird nach dem Rendern aufgerufen.
-     * Kann für Kommunikation/Notifications verwendet werden.
-     */
-    public function rendered()
+    public bool $showCreate = false;
+
+    public string $newTitle = '';
+
+    public string $search = '';
+
+    public function create()
     {
-        $this->dispatch('comms', [
-            'model' => null,
-            'modelId' => null,
-            'subject' => 'Tabellen Dashboard',
-            'description' => 'Übersicht des Template-Moduls',
-            'url' => route('tables.dashboard'),
-            'source' => 'tables.dashboard',
-            'recipients' => [],
-            'meta' => [
-                'view_type' => 'dashboard',
+        $this->validate(['newTitle' => 'required|string|max:255']);
+
+        $user = Auth::user();
+        $table = app(TableService::class)->createTable(
+            $user->currentTeam->id,
+            $user->id,
+            $this->newTitle,
+            null,
+            columns: [
+                ['name' => 'Bezeichnung', 'type' => 'text'],
+                ['name' => 'Status', 'type' => 'select', 'config' => ['options' => ['Offen', 'Erledigt']]],
+                ['name' => 'Menge', 'type' => 'number', 'config' => ['aggregate' => 'sum']],
             ],
-        ]);
+        );
+
+        return redirect()->route('tables.tables.show', $table);
     }
 
-    /**
-     * Render-Methode
-     * 
-     * Lädt Daten und gibt die View zurück.
-     * 
-     * PATTERN:
-     * 1. User/Team holen
-     * 2. Daten laden (Models, Statistiken, etc.)
-     * 3. View mit Daten zurückgeben
-     */
     public function render()
     {
-        $user = Auth::user();
-        $team = $user->currentTeam;
+        $teamId = Auth::user()->currentTeam->id;
+        $query = Table::where('team_id', $teamId)->orderByDesc('updated_at');
+        if ($this->search !== '') {
+            $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $this->search).'%';
+            $query->where('title', 'like', $like);
+        }
+        $tables = $query->get();
 
-        /**
-         * BEISPIEL: Daten laden
-         * 
-         * $entities = YourModel::where('team_id', $team->id)
-         *     ->orderBy('name')
-         *     ->get();
-         * 
-         * $stats = [
-         *     'total' => $entities->count(),
-         *     'active' => $entities->where('is_active', true)->count(),
-         * ];
-         */
+        $colCounts = Column::whereIn('table_id', $tables->pluck('id'))->selectRaw('table_id, count(*) as n')->groupBy('table_id')->pluck('n', 'table_id');
+        $rowCounts = Row::whereIn('table_id', $tables->pluck('id'))->selectRaw('table_id, count(*) as n')->groupBy('table_id')->pluck('n', 'table_id');
 
         return view('tables::livewire.dashboard', [
-            'currentDate' => now()->format('d.m.Y'),
-            'currentDay' => now()->format('l'),
-            // Füge hier deine Daten hinzu
+            'tables' => $tables,
+            'colCounts' => $colCounts,
+            'rowCounts' => $rowCounts,
+            'filtered' => $this->search !== '',
         ])->layout('platform::layouts.app');
     }
 }
