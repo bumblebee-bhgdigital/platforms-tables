@@ -193,14 +193,36 @@ class TablesServiceProvider extends ServiceProvider
          * <livewire:tables.dashboard />
          */
         $this->registerLivewireComponents();
-        
-        /**
-         * SCHRITT 7: Tools registrieren (optional)
-         * 
-         * Falls dein Modul AI/Chat-Tools hat:
-         * 
-         * $this->registerTools();
-         */
+
+        // SCHRITT 7: MCP-Tools registrieren
+        $this->registerTools();
+    }
+
+    protected function registerTools(): void
+    {
+        try {
+            $registry = resolve(\Platform\Core\Tools\ToolRegistry::class);
+            foreach ([
+                \Platform\Tables\Tools\ListTablesTool::class,
+                \Platform\Tables\Tools\CreateTableTool::class,
+                \Platform\Tables\Tools\UpdateTableTool::class,
+                \Platform\Tables\Tools\DeleteTableTool::class,
+                \Platform\Tables\Tools\CreateColumnTool::class,
+                \Platform\Tables\Tools\UpdateColumnTool::class,
+                \Platform\Tables\Tools\DeleteColumnTool::class,
+                \Platform\Tables\Tools\CreateRowTool::class,
+                \Platform\Tables\Tools\UpdateRowTool::class,
+                \Platform\Tables\Tools\DeleteRowTool::class,
+                \Platform\Tables\Tools\BatchRowsTool::class,
+                \Platform\Tables\Tools\AggregateTool::class,
+                \Platform\Tables\Tools\ExportTableTool::class,
+                \Platform\Tables\Tools\GuideTablesTool::class,
+            ] as $tool) {
+                $registry->register(new $tool());
+            }
+        } catch (\Throwable $e) {
+            // ToolRegistry nicht verfügbar
+        }
     }
 
     /**

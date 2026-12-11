@@ -20,6 +20,7 @@
 
 use Platform\Tables\Livewire\Dashboard;
 use Platform\Tables\Livewire\Showcase;
+use Platform\Tables\Livewire\Table\Show;
 
 /**
  * Dashboard Route
@@ -27,6 +28,20 @@ use Platform\Tables\Livewire\Showcase;
  * Hauptübersicht des Moduls
  */
 Route::get('/', Dashboard::class)->name('tables.dashboard');
+
+Route::get('/tables/{table:uuid}', Show::class)->name('tables.tables.show');
+
+Route::get('/tables/{table:uuid}/export/{format}', function (\Platform\Tables\Models\Table $table, string $format) {
+    abort_unless($table->team_id === auth()->user()->currentTeam->id, 404);
+    abort_unless($format === 'csv', 404);
+    $csv = app(\Platform\Tables\Services\TableService::class)->exportCsv($table);
+    $name = \Illuminate\Support\Str::slug($table->title) ?: 'tabelle';
+
+    return response($csv, 200, [
+        'Content-Type' => 'text/csv; charset=UTF-8',
+        'Content-Disposition' => 'attachment; filename="'.$name.'.csv"',
+    ]);
+})->name('tables.tables.export');
 
 /**
  * nx-Showcase Route
